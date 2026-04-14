@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+    <meta charset="UTF-8">
+    <title>დიოს ვიზუალიზატორი</title>
+    <style>
+        body { font-family: sans-serif; text-align: center; background: #1a1a1a; color: white; padding: 20px; }
+        .ui-panel { background: #2a2a2a; padding: 20px; border-radius: 15px; display: inline-block; margin-bottom: 20px; border: 1px solid #444; }
+        .color-btn { width: 35px; height: 35px; border-radius: 50%; border: 2px solid white; cursor: pointer; margin: 5px; display: inline-block; }
+        canvas { background: #333; border: 1px solid #555; max-width: 95vw; cursor: crosshair; border-radius: 8px; }
+        input[type="file"] { margin: 10px; padding: 10px; background: #444; color: white; border-radius: 5px; border: none; }
+    </style>
+</head>
+<body>
+
+    <h2>დიოს პროდუქტის მორგება</h2>
+    
+    <div class="ui-panel">
+        <div>1. ატვირთე შენი ფანჯრის ფოტო: <br> <input type="file" id="imgLoader"></div>
+        
+        <div id="colors" style="margin-top: 15px;">
+            2. აირჩიე ფერი: <br>
+            <div class="color-btn" style="background: #ffffff" onclick="changeColor('#ffffff')"></div>
+            <div class="color-btn" style="background: #f4e7d4" onclick="changeColor('#f4e7d4')"></div>
+            <div class="color-btn" style="background: #d9c09a" onclick="changeColor('#d9c09a')"></div>
+            <div class="color-btn" style="background: #8b5e3c" onclick="changeColor('#8b5e3c')"></div>
+            <div class="color-btn" style="background: #4a4a4a" onclick="changeColor('#4a4a4a')"></div>
+        </div>
+    </div>
+
+    <br>
+    <canvas id="canvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        let baseImg = new Image();
+        let overlayImg = new Image();
+        
+        // შენი ატვირთული ფოტოს პირდაპირი ბმული
+        const jaluziUrl = "https://i.postimg.cc/85m6m6mR/vecteezy-venetian-blinds-isolated-on-transparent-background-69528523.png"; 
+
+        let pts = [{x: 150, y: 150}, {x: 450, y: 150}, {x: 450, y: 450}, {x: 150, y: 450}];
+        let dragging = -1;
+        let currentColor = '#ffffff';
+
+        // ჟალუზის ჩატვირთვა
+        overlayImg.crossOrigin = "anonymous"; 
+        overlayImg.src = jaluziUrl;
+        overlayImg.onload = draw;
+
+        document.getElementById('imgLoader').onchange = (e) => {
+            const reader = new FileReader();
+            reader.onload = (ev) => { 
+                baseImg.onload = () => { 
+                    canvas.width = baseImg.width; 
+                    canvas.height = baseImg.height; 
+                    draw(); 
+                }; 
+                baseImg.src = ev.target.result; 
+            };
+            reader.readAsDataURL(e.target.files[0]);
+        };
+
+        function changeColor(c) { currentColor = c; draw(); }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            if (baseImg.src) ctx.drawImage(baseImg, 0, 0);
+            
+            if (overlayImg.complete) {
+                ctx.save();
+                let minX = Math.min(pts[0].x, pts[3].x), minY = Math.min(pts[0].y, pts[1].y);
+                let w = Math.max(pts[1].x, pts[2].x) - minX, h = Math.max(pts[2].y, pts[3].y) - minY;
+                
+                ctx.globalAlpha = 0.85;
+                ctx.drawImage(overlayImg, minX, minY, w, h);
+                
+                ctx.globalCompositeOperation = 'multiply';
+                ctx.fillStyle = currentColor;
+                ctx.fillRect(minX, minY, w, h);
+                ctx.restore();
+            }
+            
+            ctx.fillStyle = "#ff4d4d";
+            pts.forEach(p => { 
+                ctx.beginPath(); ctx.arc(p.x, p.y, 14, 0, Math.PI*2); ctx.fill(); 
+                ctx.strokeStyle = "white"; ctx.lineWidth = 3; ctx.stroke();
+            });
+        }
+
+        canvas.onmousedown = (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = (e.clientX - rect.left) * (canvas.width/rect.width);
+            const y = (e.clientY - rect.top) * (canvas.height/rect.height);
+            pts.forEach((p, i) => { if (Math.hypot(p.x-x, p.y-y) < 40) dragging = i; });
+        };
+        window.onmouseup = () => dragging = -1;
+        window.onmousemove = (e) => {
+            if (dragging === -1) return;
+            const rect = canvas.getBoundingClientRect();
+            pts[dragging].x = (e.clientX - rect.left) * (canvas.width/rect.width);
+            pts[dragging].y = (e.clientY - rect.top) * (canvas.height/rect.height);
+            draw();
+        };
+    </script>
+</body>
+</html>
